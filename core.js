@@ -25,6 +25,21 @@ const Core = (() => {
     while ((m = re.exec(t))) out.push({ d: m[1], c: +m[2] });
     return out;
   }
+  // Yahoo Finance chart API：用 adjclose（已按分红调整的收盘价）
+  function parseYahoo(t) {
+    let j;
+    try { j = JSON.parse(t); } catch (e) { return []; }
+    const r = ((j.chart || {}).result || [])[0];
+    if (!r) return [];
+    const ts = r.timestamp || [];
+    const adj = (((r.indicators || {}).adjclose || [{}])[0].adjclose) || [];
+    const out = [];
+    for (let i = 0; i < ts.length; i++) {
+      const c = +adj[i];
+      if (c > 0 && isFinite(c)) out.push({ d: new Date(ts[i] * 1000).toISOString().slice(0, 10), c });
+    }
+    return out.sort((a, b) => a.d < b.d ? -1 : 1);
+  }
   // 腾讯行情 K 线接口：day 里每项是 ["2026-10-30","开","收","高","低","量"]
   function parseTencent(t) {
     const out = [];
@@ -287,6 +302,6 @@ const Core = (() => {
       rsiState, rsiTone, bbState, bbTone, biasState, biasTone, levels, scenarios, analog };
   }
 
-  return { parseCompact, toCompact, parseFredText, parseEastmoney, parseTencent, parseSinaFq, cleanFq, applyFq, dropJumps, parseEodhd, merge, compute, analyze, fmt: { f1, f2, fp, fi } };
+  return { parseCompact, toCompact, parseFredText, parseEastmoney, parseYahoo, parseTencent, parseSinaFq, cleanFq, applyFq, dropJumps, parseEodhd, merge, compute, analyze, fmt: { f1, f2, fp, fi } };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

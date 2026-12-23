@@ -1,12 +1,12 @@
-# 每日更新三份数据快照，然后重新生成网页（build.py）
-# 快照里已有约 10 年历史，这里只在后面补上新交易日：
+# 每日更新各市场数据快照，然后重新生成网页（build.py）
+# 快照里已有约 10 年历史，这里补上新交易日（复权 ETF 每日全量重写）：
 #   沪深300、恒生科技：腾讯行情日 K 线，读不到时改用东方财富
 #   纳指100：腾讯行情日 K 线，读不到时改用 EODHD（需要 EODHD_KEY）
-#   浦发银行：腾讯行情不复权收盘价（新浪备用）；另存新浪前复权因子，生成网页时换算
+#   盈富基金、恒生高股息率 ETF：Yahoo Finance 复权日 K 线
 #   标普500：FRED 不允许脚本访问，改用 EODHD
-#            需要环境变量 EODHD_KEY；没有密钥时跳过标普，只更新另外两个
-import json, os, re, sys, urllib.request
-from datetime import date, datetime, timedelta
+#            需要环境变量 EODHD_KEY；没有密钥时跳过标普，更新其它市场
+import json, os, sys, urllib.request
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
 
@@ -14,7 +14,6 @@ D = Path(__file__).parent
 EASTMONEY = ('https://push2his.eastmoney.com/api/qt/stock/kline/get?secid={}'
              '&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=0&end=20500101&lmt=60')
 TENCENT = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={},day,,,60,qfq'
-TENCENT_RAW = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={},day,,,60,'
 
 
 # 各市场收盘后多久才认这一天的数据（数据源在盘中也会返回当天的行，那是盘中价不是收盘价）
@@ -63,33 +62,20 @@ def from_eastmoney(secid):
     return {k.split(',')[0]: float(k.split(',')[1]) for k in klines}
 
 
-def from_tencent_raw(code):
-    # 个股用不复权价（参数末尾不带 qfq）；复权在生成网页时用新浪的因子按比例换算
-    d = json.loads(get(TENCENT_RAW.format(code)))['data'][code]
-    return {r[0]: float(r[2]) for r in d['day']}
-
-
-def from_sina_raw(code):
-    t = get(f'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol={code}&scale=240&ma=no&datalen=60')
-    return {r['day']: float(r['close']) for r in json.loads(t)}
-
-
-def update_fq(name, code, label):
-    """刷新新浪前复权因子（每年分红除息后会多一条）"""
-    try:
-        t = get(f'https://finance.sina.com.cn/realstock/company/{code}/qfq.js')
-        f = sorted(re.findall(r'"d":"(\d{4}-\d{2}-\d{2})",\s*"f":"([\d.]+)"', t))
-    except Exception as e:
-        return f'{label}复权因子：读取失败（{type(e).__name__}），沿用原因子'
-    f = [(d, float(x)) for d, x in f if d >= '2015-01-01' and float(x) > 0]
-    if not f:
-        return f'{label}复权因子：没有读到数据，沿用原因子'
-    old = (D / name).read_text().strip()
-    new = ','.join(d[2:].replace('-', '') + ':' + ('%.10f' % x).rstrip('0').rstrip('.') for d, x in f)
-    if new == old:
-        return f'{label}复权因子：无变化（最近除息日 {f[-1][0]}）'
-    (D / name).write_text(new + '\n')
-    return f'{label}复权因子：已更新（最近除息日 {f[-1][0]}）'
+def from_yahoo_qfq(symbol):
+    """Yahoo Finance chart API：用 adjclose（已按分红调整的收盘价）。"""
+    now = int(datetime.now(timezone.utc).timestamp())
+    url = (f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}'
+           f'?period1=1451606400&period2={now + 86400}&interval=1d&events=div%7Csplit')
+    r = (json.loads(get(url)).get('chart') or {}).get('result')[0]
+    ts = r.get('timestamp') or []
+    adj = (((r.get('indicators') or {}).get('adjclose') or [{}])[0].get('adjclose')) or []
+    out = {}
+    for t, c in zip(ts, adj):
+        if c is None:
+            continue
+        out[datetime.fromtimestamp(t, timezone.utc).date().isoformat()] = float(c)
+    return out
 
 
 def from_eodhd(symbol):
@@ -145,6 +131,19 @@ def update_append(name, label, sources, market, max_jump=0.5):
     return f'{label}：读取失败（{"；".join(errs)}），沿用原数据'
 
 
+def update_yahoo_full(name, label, symbol, market):
+    """复权价会因新的分红而整体重算，所以用 Yahoo 全量重写快照。"""
+    try:
+        fresh = closed_only(from_yahoo_qfq(symbol), market)
+    except Exception as e:
+        return f'{label}：读取失败（{type(e).__name__}），沿用原数据'
+    if len(fresh) < 500:
+        return f'{label}：只读到 {len(fresh)} 天，沿用原数据'
+    old = load(name)
+    save(name, fresh)
+    return f'{label}：已更新至 {max(fresh)}（共 {len(fresh)} 天）'
+
+
 def update_spx():
     key = os.environ.get('EODHD_KEY', '').strip()
     if not key:
@@ -173,8 +172,8 @@ if __name__ == '__main__':
             update_append('snap_ndx.txt', '纳指100', [('腾讯', from_tencent, 'us.NDX'), ('EODHD', from_eodhd, 'NDX.INDX')], 'US'),
             update_cn('snap_csi300.txt', 'sh000300', '1.000300', '沪深300', 'CN'),
             update_cn('snap_hstech.txt', 'hkHSTECH', '124.HSTECH', '恒生科技', 'HK'),
-            update_append('snap_spdb.txt', '浦发银行', [('腾讯', from_tencent_raw, 'sh600000'), ('新浪', from_sina_raw, 'sh600000')], 'CN')]
-    print(update_fq('fq_spdb.txt', 'sh600000', '浦发银行'))
+            update_yahoo_full('snap_2800.txt', '盈富基金', '2800.HK', 'HK'),
+            update_yahoo_full('snap_3110.txt', '恒生高股息ETF', '3110.HK', 'HK')]
     print('\n'.join(msgs))
     # 估值看板：每日估值、分红、国债收益率（东方财富数据中心），只要 A 股已收盘的日子
     import value_data

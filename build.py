@@ -17,8 +17,8 @@ def main():
           .replace('__SNAP_CSI__', (D / 'snap_csi300.txt').read_text().strip())
           .replace('__SNAP_HST__', (D / 'snap_hstech.txt').read_text().strip())
           .replace('__SNAP_NDX__', (D / 'snap_ndx.txt').read_text().strip())
-          .replace('__SNAP_SPDB_FQ__', (D / 'fq_spdb.txt').read_text().strip())
-          .replace('__SNAP_SPDB__', (D / 'snap_spdb.txt').read_text().strip())
+          .replace('__SNAP_2800__', (D / 'snap_2800.txt').read_text().strip())
+          .replace('__SNAP_3110__', (D / 'snap_3110.txt').read_text().strip())
           .replace('__SNAP__', (D / 'snap.txt').read_text().strip()))
     today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
     s = re.sub(r'const SNAP_SAVED = "[^"]*";', f'const SNAP_SAVED = "{today}";', s)
@@ -32,7 +32,8 @@ def main():
          + '\n</body>\n</html>\n')
     p = (p.replace("'内置快照（FRED + 补充报价）'", "'每日自动更新（FRED / EODHD）'")
           .replace("'内置快照（东方财富）'", "'每日自动更新（腾讯行情 / 东方财富）'")
-          .replace("'内置快照（腾讯行情）'", "'每日自动更新（腾讯行情）'"))
+          .replace("'内置快照（腾讯行情）'", "'每日自动更新（腾讯行情）'")
+          .replace("'内置快照（Yahoo Finance）'", "'每日自动更新（Yahoo Finance）'"))
     # 公开版导航入口
     links = ('  <a href="value.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">分红股估值看板 →</a>\n'
              '  <a href="world-cities.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">世界城市时差与距离 →</a>\n')
