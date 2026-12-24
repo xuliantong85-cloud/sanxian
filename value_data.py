@@ -154,26 +154,30 @@ def hk_amount_hkd(plan):
 def hk_prices(symbol):
     """港股不复权日线收盘价（腾讯行情，每次最多 640 条），返回 {YYYY-MM-DD: close}。"""
     tencent = 'hk' + symbol
-    out = {}
-    end = ''
-    for _ in range(10):
-        p = (f'{tencent},day,{START},{end},640,qfq' if end
-             else f'{tencent},day,,,640,qfq')
-        url = ('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='
-               + urllib.parse.quote(p, safe=','))
-        rows = ((get_json(url).get('data') or {}).get(tencent) or {}).get('day') or []
-        if not rows:
-            break
-        for r in rows:
-            if len(r) >= 3:
-                try:
-                    out[r[0]] = float(r[2])
-                except ValueError:
-                    pass
-        if rows[0][0] <= START:
-            break
-        end = (date.fromisoformat(rows[0][0]) - timedelta(days=1)).isoformat()
-    return out
+    try:
+        out = {}
+        end = ''
+        for _ in range(10):
+            p = (f'{tencent},day,{START},{end},640,qfq' if end
+                 else f'{tencent},day,,,640,qfq')
+            url = ('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='
+                   + urllib.parse.quote(p, safe=','))
+            rows = ((get_json(url).get('data') or {}).get(tencent) or {}).get('day') or []
+            if not rows:
+                break
+            for r in rows:
+                if len(r) >= 3:
+                    try:
+                        out[r[0]] = float(r[2])
+                    except ValueError:
+                        pass
+            if rows[0][0] <= START:
+                break
+            end = (date.fromisoformat(rows[0][0]) - timedelta(days=1)).isoformat()
+        return out
+    except Exception:
+        # 腾讯行情偶发 501/限流时，用 Yahoo 的港股日线兜底。
+        return _yahoo_chart(symbol.lstrip('0') + '.HK')[0]
 
 
 def hk_valuation_series(symbol):
