@@ -55,7 +55,7 @@ const Value = (() => {
       const buybackYield = mcap > 0 ? bbAmount / mcap * 100 : null;
       const dyEq = dy + (buybackYield == null ? 0 : buybackYield);
       return { d: r.d, close, pe, pb, mcap, dps, cashDy: dy, dy: dyEq, buybackYield,
-        bond: by, spread: by == null ? null : dyEq - by,
+        bond: by, spread: by == null || dps <= 0 ? null : dyEq - by,
         eps: pe > 0 ? close / pe : null, bps: pb > 0 ? close / pb : null,
         roe: pe && pb > 0 && isFinite(pe) && isFinite(pb) ? pb / pe * 100 : null };
     });
@@ -95,7 +95,7 @@ const Value = (() => {
     return {
       cur, chg: prev ? (cur.close / prev.close - 1) * 100 : null, temp: h.temp, zone: zone(h.temp),
       tempYearAgo: yearAgo ? yearAgo.temp : null,
-      pct: { pe: cur.pe > 0 ? rank(S.pe, cur.pe) : null, pb: rank(S.pb, cur.pb), dy: rank(S.dy, cur.dy), spread: cur.spread == null ? null : rank(S.spread, cur.spread),
+      pct: { pe: cur.pe > 0 ? rank(S.pe, cur.pe) : null, pb: rank(S.pb, cur.pb), dy: cur.dps > 0 ? rank(S.dy, cur.dy) : null, spread: cur.spread == null ? null : rank(S.spread, cur.spread),
         roe: cur.roe == null ? null : rank(S.roe, cur.roe) },
       qs, ref: { low: h.low, mid: h.mid, high: h.high },
       avg3: { roe: mean(three.map(r => r.roe)), dy: mean(three.map(r => r.dy)) },

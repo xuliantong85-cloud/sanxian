@@ -79,6 +79,8 @@ def update_valuation(code, name, keep):
     """keep(date) 判断某天是否已收盘；文件不存在时拉全部历史，否则只拉最近 30 天覆盖"""
     if code.upper().endswith('.HK'):
         return update_valuation_hk(code, name, keep)
+    if code.upper().endswith('.US'):
+        return update_valuation_us(code, name, keep)
     fname = f'val_{code}.txt'
     old = load(fname)
     # 第 4 个字段是总市值，用来算回购注销收益率（回购注销金额 ÷ 总市值）。
@@ -108,6 +110,8 @@ def update_valuation(code, name, keep):
 def update_dividends(code, name):
     if code.upper().endswith('.HK'):
         return update_dividends_hk(code, name)
+    if code.upper().endswith('.US'):
+        return update_dividends_us(code, name)
     cols = 'EX_DIVIDEND_DATE,PRETAX_BONUS_RMB,ASSIGN_PROGRESS,REPORT_DATE'
     flt = f'(SECURITY_CODE="{code.split(".")[0]}")'
     data = query('RPT_SHAREBONUS_DET', cols, flt, 'EX_DIVIDEND_DATE', size=100)['data']
@@ -247,6 +251,117 @@ def update_dividends_hk(code, name):
             rows[ex] = [num(amount), final]
     if not rows:
         return f'{name}分红：没有读到数据，沿用原数据'
+    old = load(f'div_{code}.txt')
+    save(f'div_{code}.txt', rows)
+    added = sorted(set(rows) - set(old))
+    return f'{name}分红：{len(rows)} 次' + (f'，新增除息日 {", ".join(added)}' if added and old else '')
+
+
+# 美股：财报里的 EPS 是每普通股，价格是每 ADS。每 ADS 对应的普通股数量。
+US_ADS = {'PDD': 4, 'TCOM': 1, 'BEKE': 3, 'RERE': 2 / 3}
+_USD_CNY = None
+
+
+def _yahoo_chart(symbol):
+    """Yahoo 日线（含除息事件）。"""
+    url = ('https://query1.finance.yahoo.com/v8/finance/chart/'
+           + urllib.parse.quote(symbol)
+           + '?range=10y&interval=1d&events=div%2Csplits')
+    result = get_json(url)['chart']['result'][0]
+    prices = {}
+    for ts, close in zip(result.get('timestamp') or [], result['indicators']['quote'][0].get('close') or []):
+        if close is not None:
+            prices[date.fromtimestamp(ts).isoformat()] = float(close)
+    divs = {}
+    for x in (result.get('events') or {}).get('dividends', {}).values():
+        divs[date.fromtimestamp(int(x['date'])).isoformat()] = float(x['amount'])
+    return prices, divs
+
+
+def _usd_cny():
+    global _USD_CNY
+    if _USD_CNY is None:
+        _USD_CNY = _yahoo_chart('CNY=X')[0]
+    return _USD_CNY
+
+
+def us_valuation_series(ticker):
+    """美股季度指标 → [(可用日期, 每ADS的TTM EPS, TTM ROE)]。
+
+    东方财富美股 F10 的基本 EPS 是每普通股；用四个单季相加得 TTM。
+    TTM ROE 用四个单季 ROE_AVG 相加（近似年化）。PE/PB 会再用 ADS 比例和汇率换算。
+    """
+    suffix = 'O' if ticker in ('PDD', 'TCOM') else 'N'
+    params = {
+        'reportName': 'RPT_USF10_FN_GMAININDICATOR',
+        'columns': 'REPORT_DATE,REPORT_TYPE,DATE_TYPE_CODE,BASIC_EPS,ROE_AVG,NOTICE_DATE,CURRENCY_ABBR',
+        'filter': f'(SECUCODE="{ticker}.{suffix}")',
+        'pageNumber': 1, 'pageSize': 500,
+        'sortColumns': 'REPORT_DATE', 'sortTypes': '-1', 'source': 'SECURITIES', 'client': 'PC',
+    }
+    rows = ((get_json(HK_API + '?' + urllib.parse.urlencode(params)).get('result') or {}).get('data') or [])
+    q = {}
+    for x in rows:
+        if x.get('DATE_TYPE_CODE') not in ('003', '006', '008', '007'):
+            continue
+        if x.get('BASIC_EPS') is None or x.get('ROE_AVG') is None:
+            continue
+        d = (x.get('REPORT_DATE') or '')[:10]
+        notice = (x.get('NOTICE_DATE') or '')[:10] or (date.fromisoformat(d) + timedelta(days=120)).isoformat()
+        # 同一报告期保留公告日期最新的版本
+        if d not in q or notice > q[d][0]:
+            q[d] = (notice, float(x['BASIC_EPS']), float(x['ROE_AVG']))
+    qs = sorted((d, *v) for d, v in q.items())
+    out = {}
+    ads = US_ADS.get(ticker, 1)
+    for i in range(3, len(qs)):
+        chunk = qs[i - 3:i + 1]
+        avail = max(x[1] for x in chunk)
+        eps = sum(x[2] for x in chunk) * ads
+        roe = sum(x[3] for x in chunk)
+        out[avail] = (eps, roe)
+    return sorted((d, eps, roe) for d, (eps, roe) in out.items())
+
+
+def update_valuation_us(code, name, keep):
+    ticker = code.split('.')[0]
+    prices, _ = _yahoo_chart(ticker)
+    fx = _usd_cny()
+    series = us_valuation_series(ticker)
+    fxd = sorted(fx)
+    fi, fv = -1, None
+    new, i = {}, -1
+    for d, close in sorted(prices.items()):
+        if d < START or not keep(d):
+            continue
+        # 用不晚于当天的最近汇率（港股用 HK 数据；美股中概股财报是人民币）
+        while fi + 1 < len(fxd) and fxd[fi + 1] <= d:
+            fi += 1; fv = fx[fxd[fi]]
+        while i + 1 < len(series) and series[i + 1][0] <= d:
+            i += 1
+        if i < 0 or fv is None:
+            continue
+        _, eps_ads, roe = series[i]
+        if not eps_ads:
+            continue
+        pe = close * fv / eps_ads
+        pb = pe * roe / 100
+        new[d] = [num(close, 3), num(pe), num(pb)]
+    if not new:
+        return f'{name}估值：没有读到数据，沿用原数据'
+    old = load(f'val_{code}.txt')
+    last = max(old) if old else '—'
+    old.update(new)
+    save(f'val_{code}.txt', old)
+    return f'{name}估值：{last} → {max(old)}（共 {len(old)} 天，美股按季度财报 TTM）'
+
+
+def update_dividends_us(code, name):
+    ticker = code.split('.')[0]
+    _, divs = _yahoo_chart(ticker)
+    rows = {d: [num(amt, 4), '1'] for d, amt in divs.items() if d >= '2016-01-01'}
+    if not rows:
+        return f'{name}分红：没有股息记录'
     old = load(f'div_{code}.txt')
     save(f'div_{code}.txt', rows)
     added = sorted(set(rows) - set(old))

@@ -6,7 +6,7 @@
   const pages = [
     { href: 'index.html', label: '标普500 三线读盘' },
     { href: 'index_valuation.html', label: '指数估值温度' },
-    { href: 'value.html', label: '分红股估值看板' },
+    { href: 'value.html', label: '30股大名单估值看板' },
     { href: 'world-cities.html', label: '世界城市时差与距离' },
   ];
   const currentPath = (location.pathname.split('/').pop() || 'index.html').toLowerCase();

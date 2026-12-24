@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>分红股估值看板</title>
+<title>30股大名单估值看板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;800&display=swap">
@@ -119,8 +119,8 @@ td:first-child{font-family:var(--body)}
 <div class="wrap">
   <header class="top">
     <div>
-      <div class="eyebrow">长期持有 · 估值看板</div>
-      <h1>分红股估值看板</h1>
+      <div class="eyebrow">30 股大名单 · 估值看板</div>
+      <h1>30股大名单估值看板</h1>
       <p class="sub">用市盈率、市净率、综合等价股息率（含回购注销）、ROE 和自己的历史比，再和 10 年期国债收益率比，判断现在的价格偏高还是偏低。</p>
     </div>
     <div class="side">
@@ -201,7 +201,7 @@ td:first-child{font-family:var(--body)}
 
   <footer class="foot">
     <p><b>数据</b>　A 股每日估值（收盘价、市盈率 TTM、市净率 MRQ）、分红记录和中国 10 年期国债收益率来自东方财富数据中心，每个交易日自动更新。港股申洲国际的估值用已披露财报的 EPS_TTM / BPS 与当日收盘价换算，分红按港币方案。ROE 用同一时点的 PB ÷ PE × 100% 推算。回购注销金额来自公司「回购股份注销完成」公告，只计入已注销的股份。</p>
-    <p><b>方法</b>　综合等价股息率 = 现金股息率 + 过去 12 个月已完成注销的回购金额 ÷ 总市值；现金股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。回购注销金额按注销完成日入账，窗口是过去 365 天；部分注销的按该方案实际回购金额 × 注销股数 ÷ 累计回购股数分摊。申洲国际（港股）暂未接入回购注销数据，回购注销贡献显示 —，综合等价股息率暂等于现金股息率。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 综合等价股息率分位，1 − ROE 分位）× 100。卡片上的 3 年均值是近 3 年日度 ROE、综合等价股息率的简单平均。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
+    <p><b>方法</b>　综合等价股息率 = 现金股息率 + 过去 12 个月已完成注销的回购金额 ÷ 总市值；现金股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。回购注销金额按注销完成日入账，窗口是过去 365 天；部分注销的按该方案实际回购金额 × 注销股数 ÷ 累计回购股数分摊。港股和美股暂未接入回购注销数据，回购注销贡献显示 —，综合等价股息率暂等于现金股息率。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 综合等价股息率分位，1 − ROE 分位）× 100。卡片上的 3 年均值是近 3 年日度 ROE、综合等价股息率的简单平均。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
   </footer>
 </div>
 
@@ -264,7 +264,8 @@ function renderCards() {
 function summaryText(s) {
   const a = s.a, c = a.cur, out = [];
   const dyVsMid = c.dy >= a.qs.dy.q50 ? '高于' : '低于';
-  out.push(`估值温度 ${f(a.temp, 0)}（${a.zone.label}，已纳入 ROE）。市盈率 ${f(c.pe, 1)}、市净率 ${f(c.pb)}，分别处在近 ${BASE_YEARS} 年 ${pc(a.pct.pe)}、${pc(a.pct.pb)} 的位置；综合等价股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；其中现金股息率 ${f(c.cashDy)}%、回购注销贡献 ${c.buybackYield == null ? '暂无数据' : f(c.buybackYield) + '%'}。ROE（TTM 近似）${f(c.roe, 1)}%，处在近 ${BASE_YEARS} 年 ${pc(a.pct.roe)} 分位。近 3 年平均 ROE ${f(a.avg3.roe, 1)}%、平均综合等价股息率 ${f(a.avg3.dy, 2)}%。`);
+  const yieldClause = c.dps > 0 ? `综合等价股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；其中现金股息率 ${f(c.cashDy)}%、回购注销贡献 ${c.buybackYield == null ? '暂无数据' : f(c.buybackYield) + '%'}。` : '当前没有现金分红，股息率因子不参与估值温度（股息率显示为 0%）；';
+  out.push(`估值温度 ${f(a.temp, 0)}（${a.zone.label}，已纳入 ROE）。市盈率 ${f(c.pe, 1)}、市净率 ${f(c.pb)}，分别处在近 ${BASE_YEARS} 年 ${pc(a.pct.pe)}、${pc(a.pct.pb)} 的位置；${yieldClause}ROE（TTM 近似）${f(c.roe, 1)}%，处在近 ${BASE_YEARS} 年 ${pc(a.pct.roe)} 分位。近 3 年平均 ROE ${f(a.avg3.roe, 1)}%、平均综合等价股息率 ${f(a.avg3.dy, 2)}%。`);
   if (a.pct.spread != null) {
     const sp = a.pct.spread;
     const rel = sp >= 0.7 ? '相对国债的吸引力处在历史较高水平' : sp <= 0.3 ? '相对国债的吸引力处在历史较低水平' : '相对国债的吸引力处在历史中等水平';
@@ -276,7 +277,7 @@ function summaryText(s) {
   const pos = c.close <= a.ref.low ? '已经在偏低参考价以下' : c.close >= a.ref.high ? '已经在偏高参考价以上'
     : c.close < a.ref.mid ? '在偏低和中位参考价之间' : '在中位和偏高参考价之间';
   out.push(`按历史估值换算，偏低参考价约 ${f(a.ref.low)}，中位约 ${f(a.ref.mid)}，偏高约 ${f(a.ref.high)}；现价 ${f(c.close)} ${pos}。股价比 250 日均线${a.ma250Dev >= 0 ? '高' : '低'} ${f(Math.abs(a.ma250Dev), 1)}%。`);
-  if (s.note) out.push(s.note + '。');
+  if (s.note) out.push('行业分组：' + s.note + '。');
   return out;
 }
 
