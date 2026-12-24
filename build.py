@@ -51,6 +51,12 @@ def build_value(today):
     stocks = [{**s, 'val': rd(f'val_{s["code"]}.txt'), 'div': rd(f'div_{s["code"]}.txt')}
               for s in json.loads((D / 'stocks.json').read_text(encoding='utf8'))]
     stocks = [s for s in stocks if s['val']]
+    events = json.loads((D / 'buyback_events.json').read_text(encoding='utf8')).get('events', [])
+    by_code = {}
+    for e in events:
+        by_code.setdefault(e['code'], []).append({'d': e['date'], 'amount': e['amount']})
+    for s in stocks:
+        s['buybacks'] = by_code.get(s['code'], [])
     data = json.dumps({'saved': today, 'bond': rd('bond10y.txt'), 'stocks': stocks}, ensure_ascii=False)
     v = (D / 'value_page.html').read_text(encoding='utf8')
     v = v.replace('/*__VALUECORE__*/', (D / 'valuecore.js').read_text(encoding='utf8')).replace('__VALUE_DATA__', script_safe(data))

@@ -1,8 +1,8 @@
 /* ===== 估值看板的计算（纯函数，不碰 DOM，可用 Node.js 测试） =====
- * 估值温度 0–100：市盈率分位、市净率分位、1 − 股息率分位、1 − ROE 分位四者等权平均。
+ * 估值温度 0–100：市盈率分位、市净率分位、1 − 综合等价股息率分位、1 − ROE 分位四者等权平均。
  *   越低越便宜。分位都以 2018 年以来该股自己的历史为基准。
  *   ROE = PB ÷ PE × 100%，用同一时点的市净率和市盈率推算（TTM 近似）。
- * 参考价：把市盈率、市净率、股息率分别放回历史 20% / 50% / 80% 分位，换算成股价后取平均。
+ * 参考价：把市盈率、市净率、综合等价股息率分别放回历史 20% / 50% / 80% 分位，换算成股价后取平均。
  */
 const Value = (() => {
   // "yymmdd:a:b:c,..." -> [{d, v:[a,b,c]}]
@@ -40,17 +40,22 @@ const Value = (() => {
     return (fin ? fin.x : 0) + (mid ? mid.x : 0);
   }
 
-  // 合成每日序列：股息率 = 每股年度分红 ÷ 收盘价
-  function series(valStr, divStr, bondStr) {
+  // 合成每日序列：综合等价股息率 = 现金股息率 + 过去 12 个月回购注销金额 ÷ 总市值
+  function series(valStr, divStr, bondStr, buybacks) {
     const val = parse(valStr), bond = parse(bondStr);
     const divs = parse(divStr).map(r => ({ d: r.d, x: r.v[0], fin: r.v.length < 2 || r.v[1] === 1 }));
     let bi = 0, by = null;
     return val.map(r => {
-      const [close, pe, pb] = r.v;
+      const [close, pe, pb, mcap] = r.v;
       const dps = annualDps(divs, r.d);
       while (bi < bond.length && bond[bi].d <= r.d) { by = bond[bi].v[0]; bi++; }
       const dy = dps / close * 100;
-      return { d: r.d, close, pe, pb, dps, dy, bond: by, spread: by == null ? null : dy - by,
+      const from = addDays(r.d, -365);
+      const bbAmount = (buybacks || []).reduce((s, e) => s + (e.d > from && e.d <= r.d ? e.amount : 0), 0);
+      const buybackYield = mcap > 0 ? bbAmount / mcap * 100 : null;
+      const dyEq = dy + (buybackYield == null ? 0 : buybackYield);
+      return { d: r.d, close, pe, pb, mcap, dps, cashDy: dy, dy: dyEq, buybackYield,
+        bond: by, spread: by == null ? null : dyEq - by,
         eps: pe > 0 ? close / pe : null, bps: pb > 0 ? close / pb : null,
         roe: pe && pb > 0 && isFinite(pe) && isFinite(pb) ? pb / pe * 100 : null };
     });

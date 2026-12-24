@@ -81,7 +81,11 @@ def update_valuation(code, name, keep):
         return update_valuation_hk(code, name, keep)
     fname = f'val_{code}.txt'
     old = load(fname)
-    cols = 'TRADE_DATE,CLOSE_PRICE,PE_TTM,PB_MRQ'
+    # 第 4 个字段是总市值，用来算回购注销收益率（回购注销金额 ÷ 总市值）。
+    # 旧文件只有 3 列时强制重拉全历史，补上总市值列。
+    if old and any(len(v) < 4 for v in old.values()):
+        old = {}
+    cols = 'TRADE_DATE,CLOSE_PRICE,PE_TTM,PB_MRQ,TOTAL_MARKET_CAP'
     flt = f'(SECURITY_CODE="{code.split(".")[0]}")'
     if old:
         data = query('RPT_VALUEANALYSIS_DET', cols, flt, 'TRADE_DATE', size=30)['data']
@@ -90,9 +94,9 @@ def update_valuation(code, name, keep):
     new = {}
     for x in data:
         d = ymd(x['TRADE_DATE'])
-        if d < START or not keep(d) or None in (x['CLOSE_PRICE'], x['PE_TTM'], x['PB_MRQ']):
+        if d < START or not keep(d) or None in (x['CLOSE_PRICE'], x['PE_TTM'], x['PB_MRQ'], x['TOTAL_MARKET_CAP']):
             continue
-        new[d] = [num(x['CLOSE_PRICE'], 3), num(x['PE_TTM']), num(x['PB_MRQ'])]
+        new[d] = [num(x['CLOSE_PRICE'], 3), num(x['PE_TTM']), num(x['PB_MRQ']), num(x['TOTAL_MARKET_CAP'])]
     if not new:
         return f'{name}估值：没有读到数据，沿用原数据'
     last = max(old) if old else '—'
