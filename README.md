@@ -45,9 +45,9 @@ PE 越低、股息率越高，温度越低：0–20 明显偏低，20–40 偏�
 
 指数 PE 与股息率历史来自公开项目 [zedmon3tr/index-valuation](https://github.com/zedmon3tr/index-valuation) 的聚合数据，恒生高股息率指数来自乐咕乐股 hsidata。`update.py` 每天刷新 `snap_index_valuation.txt`。
 
-## 30股大名单估值看板（public/value.html）
+## 31股大名单估值看板（public/value.html）
 
-判断 30 股大名单中的股票现在偏贵还是偏便宜。每只股票和自己近 5 年的历史比（数据从 2018 年起保存/从上市起，基准期由 value_page.html 里的 BASE_YEARS 决定），再和 10 年期国债收益率比。
+判断 31 股大名单中的股票现在偏贵还是偏便宜。每只股票和自己近 5 年的历史比（数据从 2018 年起保存/从上市起，基准期由 value_page.html 里的 BASE_YEARS 决定），再和 10 年期国债收益率比。
 
 | 文件 | 内容 |
 | --- | --- |
