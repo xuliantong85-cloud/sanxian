@@ -1,6 +1,7 @@
 /* ===== 估值看板的计算（纯函数，不碰 DOM，可用 Node.js 测试） =====
- * 估值温度 0–100：市盈率分位、市净率分位、（1 − 股息率分位）三者的平均。
+ * 估值温度 0–100：市盈率分位、市净率分位、1 − 股息率分位、1 − ROE 分位四者等权平均。
  *   越低越便宜。分位都以 2018 年以来该股自己的历史为基准。
+ *   ROE = PB ÷ PE × 100%，用同一时点的市净率和市盈率推算（TTM 近似）。
  * 参考价：把市盈率、市净率、股息率分别放回历史 20% / 50% / 80% 分位，换算成股价后取平均。
  */
 const Value = (() => {
@@ -50,7 +51,8 @@ const Value = (() => {
       while (bi < bond.length && bond[bi].d <= r.d) { by = bond[bi].v[0]; bi++; }
       const dy = dps / close * 100;
       return { d: r.d, close, pe, pb, dps, dy, bond: by, spread: by == null ? null : dy - by,
-        eps: pe > 0 ? close / pe : null, bps: pb > 0 ? close / pb : null };
+        eps: pe > 0 ? close / pe : null, bps: pb > 0 ? close / pb : null,
+        roe: pe && pb > 0 && isFinite(pe) && isFinite(pb) ? pb / pe * 100 : null };
     });
   }
 
@@ -59,13 +61,14 @@ const Value = (() => {
 
   function analyze(rows) {
     const sorted = k => rows.map(r => r[k]).filter(x => x != null && isFinite(x) && (k !== 'pe' || x > 0)).sort((a, b) => a - b);
-    const S = { pe: sorted('pe'), pb: sorted('pb'), dy: sorted('dy'), spread: sorted('spread') };
+    const S = { pe: sorted('pe'), pb: sorted('pb'), dy: sorted('dy'), spread: sorted('spread'), roe: sorted('roe') };
     const Q = k => ({ q20: quantile(S[k], 0.2), q50: quantile(S[k], 0.5), q80: quantile(S[k], 0.8) });
-    const qs = { pe: Q('pe'), pb: Q('pb'), dy: Q('dy'), spread: Q('spread') };
+    const qs = { pe: Q('pe'), pb: Q('pb'), dy: Q('dy'), spread: Q('spread'), roe: Q('roe') };
 
     // 每天的估值温度和参考价（以全部历史为基准）
     const temp = r => {
-      const parts = [r.pe > 0 ? rank(S.pe, r.pe) : null, rank(S.pb, r.pb), r.dps > 0 ? 1 - rank(S.dy, r.dy) : null];
+      const parts = [r.pe > 0 ? rank(S.pe, r.pe) : null, rank(S.pb, r.pb), r.dps > 0 ? 1 - rank(S.dy, r.dy) : null,
+        r.roe != null ? 1 - rank(S.roe, r.roe) : null];
       const m = mean(parts); return m == null ? null : m * 100;
     };
     // 参考价：便宜端用市盈率/市净率的 20% 分位、股息率的 80% 分位
@@ -75,7 +78,7 @@ const Value = (() => {
         r.dps > 0 && qs.dy[kd] > 0 ? r.dps / (qs.dy[kd] / 100) : null]);
     };
     const hist = rows.map(r => ({ d: r.d, close: r.close, temp: temp(r), low: ref(r, 0.2), mid: ref(r, 0.5), high: ref(r, 0.8),
-      dy: r.dy, bond: r.bond }));
+      dy: r.dy, bond: r.bond, roe: r.roe }));
 
     const n = rows.length, cur = rows[n - 1], prev = rows[n - 2], h = hist[n - 1];
     const ma = k => { const a = rows.slice(Math.max(0, n - k)).map(r => r.close); return a.reduce((s, x) => s + x, 0) / a.length; };
@@ -85,7 +88,8 @@ const Value = (() => {
     return {
       cur, chg: prev ? (cur.close / prev.close - 1) * 100 : null, temp: h.temp, zone: zone(h.temp),
       tempYearAgo: yearAgo ? yearAgo.temp : null,
-      pct: { pe: cur.pe > 0 ? rank(S.pe, cur.pe) : null, pb: rank(S.pb, cur.pb), dy: rank(S.dy, cur.dy), spread: cur.spread == null ? null : rank(S.spread, cur.spread) },
+      pct: { pe: cur.pe > 0 ? rank(S.pe, cur.pe) : null, pb: rank(S.pb, cur.pb), dy: rank(S.dy, cur.dy), spread: cur.spread == null ? null : rank(S.spread, cur.spread),
+        roe: cur.roe == null ? null : rank(S.roe, cur.roe) },
       qs, ref: { low: h.low, mid: h.mid, high: h.high },
       ma250, ma250Dev: (cur.close / ma250 - 1) * 100,
       since: rows[0].d, days: n, hist,
