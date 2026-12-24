@@ -1,6 +1,6 @@
 # 每日更新各市场数据快照，然后重新生成网页（build.py）
 # 快照里已有约 10 年历史，这里补上新交易日（复权 ETF 每日全量重写）：
-#   沪深300、恒生科技：腾讯行情日 K 线，读不到时改用东方财富
+#   沪深300、科创50、恒生科技：腾讯行情日 K 线，读不到时改用东方财富
 #   纳指100：腾讯行情日 K 线，读不到时改用 EODHD（需要 EODHD_KEY）
 #   盈富基金、恒生高股息率 ETF：Yahoo Finance 复权日 K 线
 #   标普500：FRED 不允许脚本访问，改用 EODHD
@@ -171,6 +171,7 @@ if __name__ == '__main__':
     msgs = [update_spx(),
             update_append('snap_ndx.txt', '纳指100', [('腾讯', from_tencent, 'us.NDX'), ('EODHD', from_eodhd, 'NDX.INDX')], 'US'),
             update_cn('snap_csi300.txt', 'sh000300', '1.000300', '沪深300', 'CN'),
+            update_cn('snap_kc50.txt', 'sh000688', '1.000688', '科创50', 'CN'),
             update_cn('snap_hstech.txt', 'hkHSTECH', '124.HSTECH', '恒生科技', 'HK'),
             update_yahoo_full('snap_2800.txt', '盈富基金', '2800.HK', 'HK'),
             update_yahoo_full('snap_3110.txt', '恒生高股息ETF', '3110.HK', 'HK')]

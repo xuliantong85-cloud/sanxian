@@ -15,6 +15,7 @@ def main():
     s = (D / 'page.html').read_text(encoding='utf8')
     s = (s.replace('/*__CORE__*/', (D / 'core.js').read_text(encoding='utf8'))
           .replace('__SNAP_CSI__', (D / 'snap_csi300.txt').read_text().strip())
+          .replace('__SNAP_KC50__', (D / 'snap_kc50.txt').read_text().strip())
           .replace('__SNAP_HST__', (D / 'snap_hstech.txt').read_text().strip())
           .replace('__SNAP_NDX__', (D / 'snap_ndx.txt').read_text().strip())
           .replace('__SNAP_2800__', (D / 'snap_2800.txt').read_text().strip())

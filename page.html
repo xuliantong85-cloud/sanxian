@@ -153,6 +153,7 @@ button{font:inherit;cursor:pointer}
     <button type="button" role="tab" data-m="spx" aria-selected="true">标普500<small>美股</small></button>
     <button type="button" role="tab" data-m="ndx" aria-selected="false">纳指100<small>美股</small></button>
     <button type="button" role="tab" data-m="csi300" aria-selected="false">沪深300<small>A股</small></button>
+    <button type="button" role="tab" data-m="kc50" aria-selected="false">科创50<small>A股</small></button>
     <button type="button" role="tab" data-m="hstech" aria-selected="false">恒生科技<small>港股</small></button>
     <button type="button" role="tab" data-m="hk2800" aria-selected="false">盈富基金<small>2800.HK</small></button>
     <button type="button" role="tab" data-m="hk3110" aria-selected="false">恒生高股息<small>3110.HK</small></button>
@@ -271,7 +272,7 @@ button{font:inherit;cursor:pointer}
 
   <footer class="foot">
     <p><b>计算方法</b>　布林线：20 日简单均线 ± 2 倍总体标准差，%B =（收盘 − 下轨）/（上轨 − 下轨），带宽 =（上轨 − 下轨）/ 中轨。RSI：14 日 Wilder 平滑。偏离度 =（收盘 / N 日均线 − 1）× 100%。分位数都按最近 252 个交易日计算。</p>
-    <p><b>数据</b>　标普500 的历史来自圣路易斯联储 FRED 的 SP500 序列（通常比交易所晚 1 个交易日）；保存了 EODHD 密钥后，刷新时用 EODHD 的 GSPC.INDX 日线补上最近几天。纳斯达克100（NDX）来自腾讯行情的日 K 线收盘价。沪深300（000300）和恒生科技指数（HSTECH）来自东方财富的日 K 线收盘价；盈富基金（2800.HK）和 Global X 恒生高股息率 ETF（3110.HK）来自 Yahoo Finance 的复权日 K 线。各个市场的数据分开保存、分开刷新。自动刷新需要在 Claude 桌面应用里打开本页，通过应用内置浏览器读取数据源。</p>
+    <p><b>数据</b>　标普500 的历史来自圣路易斯联储 FRED 的 SP500 序列（通常比交易所晚 1 个交易日）；保存了 EODHD 密钥后，刷新时用 EODHD 的 GSPC.INDX 日线补上最近几天。纳斯达克100（NDX）来自腾讯行情的日 K 线收盘价。沪深300（000300）、科创50（000688）和恒生科技指数（HSTECH）来自东方财富的日 K 线收盘价；盈富基金（2800.HK）和 Global X 恒生高股息率 ETF（3110.HK）来自 Yahoo Finance 的复权日 K 线。各个市场的数据分开保存、分开刷新。自动刷新需要在 Claude 桌面应用里打开本页，通过应用内置浏览器读取数据源。</p>
     <p><b>提示</b>　技术指标基于历史价格，属于滞后指标；"历史相似读数"的样本量小且彼此重叠，只能当参考。本页不是投资建议，也不构成买卖推荐。</p>
   </footer>
 </div>
@@ -284,6 +285,7 @@ button{font:inherit;cursor:pointer}
 const SNAP = "__SNAP__";            // 标普500 FRED 快照
 const SNAP_EXTRA = "261029:7720.39,261030:7580.07"; // FRED 尚未收录的最近收盘（Yahoo Finance 报价）
 const SNAP_CSI = "__SNAP_CSI__";    // 沪深300 东方财富快照
+const SNAP_KC50 = "__SNAP_KC50__";  // 科创50 东方财富快照
 const SNAP_HST = "__SNAP_HST__";    // 恒生科技 东方财富快照
 const SNAP_NDX = "__SNAP_NDX__";    // 纳斯达克100 腾讯行情快照
 const SNAP_2800 = "__SNAP_2800__";  // 盈富基金 复权收盘价（Yahoo Finance）
@@ -304,6 +306,9 @@ const MKT = {
   csi300: { key: 'csi300', name: '沪深300', full: 'A股沪深300指数（000300）', eyebrow: 'CSI 300 · 000300 · 日线', srcName: '东方财富', host: 'push2his.eastmoney.com',
     url: 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000300&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=0&end=20500101&lmt=2600', parse: Core.parseEastmoney, extra: '',
     rows: Core.parseCompact(SNAP_CSI), source: '内置快照（东方财富）', updatedAt: SNAP_SAVED, doc: null, aiText: '' },
+  kc50: { key: 'kc50', name: '科创50', full: '上证科创板50成份指数（000688）', eyebrow: 'STAR 50 · 000688 · 日线', srcName: '东方财富', host: 'push2his.eastmoney.com',
+    url: 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000688&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=0&end=20500101&lmt=2600', parse: Core.parseEastmoney, extra: '',
+    rows: Core.parseCompact(SNAP_KC50), source: '内置快照（东方财富）', updatedAt: SNAP_SAVED, doc: null, aiText: '' },
   hstech: { key: 'hstech', name: '恒生科技', full: '港股恒生科技指数（HSTECH）', eyebrow: 'Hang Seng TECH · HSTECH · 日线', srcName: '东方财富', host: 'push2his.eastmoney.com',
     url: 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=124.HSTECH&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=0&end=20500101&lmt=2600', parse: Core.parseEastmoney, extra: '',
     rows: Core.parseCompact(SNAP_HST), source: '内置快照（东方财富）', updatedAt: SNAP_SAVED, doc: null, aiText: '' },
