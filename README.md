@@ -13,6 +13,7 @@
 | `public/index_valuation.html` | 生成的指数估值温度页 |
 | `snap_index_valuation.txt` | 指数估值的 5 年分位快照（JSON） |
 | `world-cities.html` | 世界城市时差与直线距离计算器（自动复制到 `public/world-cities.html` 发布） |
+| `dashboard_switcher.js` | 各页顶部的看板切换下拉菜单（自动复制到 `public/` 发布） |
 | `page.html` | 网页模板（界面、图表、刷新与存储逻辑） |
 | `core.js` | 指标计算与后市分析逻辑，不依赖浏览器，可用 Node.js 单独测试 |
 | `snap.txt` | 标普500 数据快照（FRED 历史 + EODHD 补充，2016-10 起） |

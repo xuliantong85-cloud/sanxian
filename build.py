@@ -35,14 +35,10 @@ def main():
           .replace("'内置快照（东方财富）'", "'每日自动更新（腾讯行情 / 东方财富）'")
           .replace("'内置快照（腾讯行情）'", "'每日自动更新（腾讯行情）'")
           .replace("'内置快照（Yahoo Finance）'", "'每日自动更新（Yahoo Finance）'"))
-    # 公开版导航入口
-    links = ('  <a href="index_valuation.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">指数估值温度 →</a>\n'
-             '  <a href="value.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">分红股估值看板 →</a>\n'
-             '  <a href="world-cities.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">世界城市时差与距离 →</a>\n')
-    p = p.replace('  </nav>\n', '  </nav>\n' + links, 1)
     (D / 'public').mkdir(exist_ok=True)
     (D / 'public' / 'index.html').write_text(p, encoding='utf8')
     shutil.copyfile(D / 'world-cities.html', D / 'public' / 'world-cities.html')
+    shutil.copyfile(D / 'dashboard_switcher.js', D / 'public' / 'dashboard_switcher.js')
     build_value(today)
     build_index_valuation()
     print('index.html、public/index.html、public/value.html、public/index_valuation.html 和 public/world-cities.html 已生成')

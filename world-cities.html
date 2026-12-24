@@ -141,5 +141,6 @@ $("swap").addEventListener("click",()=>{const v=selectA.value;selectA.value=sele
 selectA.addEventListener("change",calculate);selectB.addEventListener("change",calculate);$("moment").addEventListener("change",calculate);
 fillCities();setNow();setInterval(()=>{if(!$("moment").matches(":focus"))setNow()},60000);
 </script>
+<script src="dashboard_switcher.js"></script>
 </body>
 </html>
