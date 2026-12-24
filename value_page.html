@@ -78,6 +78,9 @@ a{color:var(--accent)}
 .kv{display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;font-size:13px;margin:0}
 .kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .kv .p{color:var(--muted);font-size:12px}
+.avg3{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--grid);padding-top:8px}
+.avg3 span{white-space:nowrap}
+.avg3 b{font-family:var(--mono);color:var(--ink);font-weight:500}
 .refbar{font-size:12.5px;color:var(--muted);border-top:1px solid var(--grid);padding-top:8px}
 .refbar b{font-family:var(--mono);color:var(--ink);font-weight:500}
 
@@ -198,7 +201,7 @@ td:first-child{font-family:var(--body)}
 
   <footer class="foot">
     <p><b>数据</b>　A 股每日估值（收盘价、市盈率 TTM、市净率 MRQ）、分红记录和中国 10 年期国债收益率来自东方财富数据中心，每个交易日自动更新。港股申洲国际的估值用已披露财报的 EPS_TTM / BPS 与当日收盘价换算，分红按港币方案。ROE 用同一时点的 PB ÷ PE × 100% 推算。</p>
-    <p><b>方法</b>　股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 股息率分位，1 − ROE 分位）× 100。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
+    <p><b>方法</b>　股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 股息率分位，1 − ROE 分位）× 100。卡片上的 3 年均值是近 3 年日度 ROE、股息率的简单平均。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
   </footer>
 </div>
 
@@ -243,7 +246,12 @@ function renderCards() {
       .forEach(([k, v, p]) => { kv.append(el('dt', '', k), el('dd', '', v), el('dd', 'p', p)); });
     const rb = el('div', 'refbar');
     rb.append('参考价　偏低 ≤ ', el('b', '', f(a.ref.low)), '　中位 ', el('b', '', f(a.ref.mid)), '　偏高 ≥ ', el('b', '', f(a.ref.high)));
-    b.append(head, t, m, ml, kv, rb);
+    const av = el('div', 'avg3');
+    const roeAvg = el('span'), dyAvg = el('span');
+    roeAvg.append('ROE ', el('b', '', f(a.avg3.roe, 1) + '%'));
+    dyAvg.append('股息率 ', el('b', '', f(a.avg3.dy, 2) + '%'));
+    av.append(el('span', '', '近 3 年均值'), roeAvg, dyAvg);
+    b.append(head, t, m, ml, kv, av, rb);
     b.addEventListener('click', () => select(s.code));
     return b;
   }));
@@ -253,7 +261,7 @@ function renderCards() {
 function summaryText(s) {
   const a = s.a, c = a.cur, out = [];
   const dyVsMid = c.dy >= a.qs.dy.q50 ? '高于' : '低于';
-  out.push(`估值温度 ${f(a.temp, 0)}（${a.zone.label}，已纳入 ROE）。市盈率 ${f(c.pe, 1)}、市净率 ${f(c.pb)}，分别处在近 ${BASE_YEARS} 年 ${pc(a.pct.pe)}、${pc(a.pct.pb)} 的位置；股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；ROE（TTM 近似）${f(c.roe, 1)}%，处在近 ${BASE_YEARS} 年 ${pc(a.pct.roe)} 分位。`);
+  out.push(`估值温度 ${f(a.temp, 0)}（${a.zone.label}，已纳入 ROE）。市盈率 ${f(c.pe, 1)}、市净率 ${f(c.pb)}，分别处在近 ${BASE_YEARS} 年 ${pc(a.pct.pe)}、${pc(a.pct.pb)} 的位置；股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；ROE（TTM 近似）${f(c.roe, 1)}%，处在近 ${BASE_YEARS} 年 ${pc(a.pct.roe)} 分位。近 3 年平均 ROE ${f(a.avg3.roe, 1)}%、平均股息率 ${f(a.avg3.dy, 2)}%。`);
   if (a.pct.spread != null) {
     const sp = a.pct.spread;
     const rel = sp >= 0.7 ? '相对国债的吸引力处在历史较高水平' : sp <= 0.3 ? '相对国债的吸引力处在历史较低水平' : '相对国债的吸引力处在历史中等水平';

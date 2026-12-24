@@ -85,12 +85,15 @@ const Value = (() => {
     const ma250 = ma(250);
     // 一年前的温度，用来看方向
     const yearAgo = hist.filter(x => x.d <= addDays(cur.d, -365)).pop();
+    const cut3 = (+cur.d.slice(0, 4) - 3) + cur.d.slice(4);
+    const three = rows.filter(r => r.d > cut3);
     return {
       cur, chg: prev ? (cur.close / prev.close - 1) * 100 : null, temp: h.temp, zone: zone(h.temp),
       tempYearAgo: yearAgo ? yearAgo.temp : null,
       pct: { pe: cur.pe > 0 ? rank(S.pe, cur.pe) : null, pb: rank(S.pb, cur.pb), dy: rank(S.dy, cur.dy), spread: cur.spread == null ? null : rank(S.spread, cur.spread),
         roe: cur.roe == null ? null : rank(S.roe, cur.roe) },
       qs, ref: { low: h.low, mid: h.mid, high: h.high },
+      avg3: { roe: mean(three.map(r => r.roe)), dy: mean(three.map(r => r.dy)) },
       ma250, ma250Dev: (cur.close / ma250 - 1) * 100,
       since: rows[0].d, days: n, hist,
     };
