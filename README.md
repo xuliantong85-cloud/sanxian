@@ -8,6 +8,10 @@
 | --- | --- |
 | `index.html` | claude.ai 版网页（可刷新数据、保存 EODHD 密钥、Claude 解读） |
 | `public/index.html` | 公开版网页，发布在 GitHub Pages，只显示每天自动更新的数据 |
+| `index_valuation_page.html` | 指数估值温度页模板（PE + 股息率的近 5 年分位） |
+| `index_valuation_data.py` | 指数估值数据取数与近 5 年分位计算 |
+| `public/index_valuation.html` | 生成的指数估值温度页 |
+| `snap_index_valuation.txt` | 指数估值的 5 年分位快照（JSON） |
 | `world-cities.html` | 世界城市时差与直线距离计算器（自动复制到 `public/world-cities.html` 发布） |
 | `page.html` | 网页模板（界面、图表、刷新与存储逻辑） |
 | `core.js` | 指标计算与后市分析逻辑，不依赖浏览器，可用 Node.js 单独测试 |
@@ -19,7 +23,7 @@
 | `snap_2800.txt` | 盈富基金（2800.HK）复权收盘价（Yahoo Finance，2016-01 起） |
 | `snap_3110.txt` | Global X 恒生高股息率 ETF（3110.HK）复权收盘价（Yahoo Finance，2016-01 起） |
 | `update.py` | 每日更新：在各市场快照后面补上新交易日，然后运行 `build.py` |
-| `build.py` | 由模板、计算逻辑和快照生成两份网页（生成的网页不提交到仓库） |
+| `build.py` | 由模板、计算逻辑和快照生成各页面（生成的网页不提交到仓库） |
 | `encrypt.js` | 用访问密码加密 `public/index.html`，换成 `lock.html` 密码页 |
 | `lock.html` | 密码页模板：输入密码后在浏览器里解密并显示网页 |
 | `.github/workflows/daily.yml` | GitHub 定时任务：每个交易日运行 `update.py` 并发布到 GitHub Pages |
@@ -29,6 +33,16 @@
 ## 世界城市时差与距离工具（public/world-cities.html）
 
 选择两座主要城市，按指定时刻计算当地时间、UTC 时差和城市中心之间的 Haversine 大圆距离。时区由浏览器 Intl API 提供，自动适配夏令时和非整小时偏移；无需额外 API 或密钥。
+
+## 指数估值温度（public/index_valuation.html）
+
+用自身近 5 年历史给 7 个指数/ETF 打一个 0–100 的“估值温度”：
+
+`温度 = 100 × [ PE(TTM) 近5年分位 + (1 − 股息率近5年分位) ] ÷ 2`
+
+PE 越低、股息率越高，温度越低：0–20 明显偏低，20–40 偏低，40–60 合理，60–80 偏高，80–100 明显偏高。分位按各指数自己的历史算，不是跨指数的绝对 PE 比较。2800 用恒生指数，3110 用恒生高股息率指数（月度数据）；由于部分港股指数历史 PB/ROE 缺失，这个指数模块统一用 PE + 股息率两项，与个股看板的四因子温度分开。
+
+指数 PE 与股息率历史来自公开项目 [zedmon3tr/index-valuation](https://github.com/zedmon3tr/index-valuation) 的聚合数据，恒生高股息率指数来自乐咕乐股 hsidata。`update.py` 每天刷新 `snap_index_valuation.txt`。
 
 ## 分红股估值看板（public/value.html）
 

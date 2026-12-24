@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>指数估值温度</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;800&display=swap">
+<style>
+:root{
+  --paper:#F2F4F6; --sheet:#FFFFFF; --ink:#15202B; --muted:#5D6977; --rule:#D9DFE6; --grid:#E7EBF0;
+  --accent:#23439C; --line2:#B26B12;
+  --cold2:#1F5F9E; --cold:#3E8FB0; --flat:#6B7684; --hot:#C2741A; --hot2:#C2362B;
+  --cold2-bg:#E1ECF7; --cold-bg:#E3F0F4; --flat-bg:#ECEFF2; --hot-bg:#FBEDE0; --hot2-bg:#F8E4E2;
+  --display:"Noto Serif SC","Songti SC","STSong",serif;
+  --body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0F151C; --sheet:#161E27; --ink:#E4E9EF; --muted:#93A0AF; --rule:#2A3542; --grid:#202A35;
+  --accent:#8FA9F0; --line2:#E0A04A;
+  --cold2:#6EA8E8; --cold:#6CC0DA; --flat:#9AA6B4; --hot:#F0A35E; --hot2:#F0776B;
+  --cold2-bg:#15283D; --cold-bg:#15303A; --flat-bg:#222C37; --hot-bg:#3A2A18; --hot2-bg:#3A1C1A; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.65;padding:20px 16px 48px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted);font-weight:500}
+h1,h2,h3{margin:0}
+h1{font-family:var(--display);font-size:clamp(26px,4vw,34px);font-weight:800;letter-spacing:.02em}
+h2{font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:.02em}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px;max-width:68ch}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .name{font-weight:700;font-size:16px}
+.card .code{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px}
+.card .underlying{font-size:12.5px;color:var(--muted);margin-top:-6px}
+.temp{display:flex;align-items:baseline;gap:10px}
+.temp .t{font-family:var(--mono);font-size:40px;font-weight:600;line-height:1}
+.chip{display:inline-flex;align-items:center;font-size:12.5px;padding:2px 9px;border-radius:999px;font-weight:600;white-space:nowrap;background:var(--flat-bg);color:var(--flat)}
+.chip[data-tone="cold2"]{background:var(--cold2-bg);color:var(--cold2)}
+.chip[data-tone="cold"]{background:var(--cold-bg);color:var(--cold)}
+.chip[data-tone="hot"]{background:var(--hot-bg);color:var(--hot)}
+.chip[data-tone="hot2"]{background:var(--hot2-bg);color:var(--hot2)}
+.meter{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cold2-bg) 0 20%,var(--cold-bg) 20% 40%,var(--flat-bg) 40% 60%,var(--hot-bg) 60% 80%,var(--hot2-bg) 80% 100%)}
+.meter i{position:absolute;top:-4px;width:3px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.meter-l{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;font-size:13px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.kv .p{color:var(--muted);font-size:12px}
+.spark{width:100%;height:52px;display:block;margin-top:2px}
+.spark path{fill:none;stroke:var(--accent);stroke-width:1.8;vector-effect:non-scaling-stroke}
+.meta{font-size:12px;color:var(--muted);border-top:1px solid var(--grid);padding-top:8px;display:flex;justify-content:space-between;gap:8px}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.panel p{max-width:90ch}
+.note{font-size:13px;color:var(--muted)}
+.formula{font-family:var(--mono);font-size:14px;background:var(--paper);border:1px solid var(--grid);border-radius:6px;padding:10px 12px;overflow-x:auto}
+.zones{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.zones span{padding:2px 9px;border-radius:999px;font-weight:600}
+.foot{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--rule);padding-top:14px}
+.foot p{max-width:90ch}
+@media (max-width:700px){.side{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">相对自身历史 · 五年分位</div>
+      <h1>指数估值温度</h1>
+      <p class="sub">用 PE 和股息率在自身近 5 年历史中的位置，看现在是偏贵还是偏便宜。越低越便宜。</p>
+    </div>
+    <div class="side">
+      <span id="asof">—</span>
+      <a href="index.html">← 三线读盘（技术指标）</a>
+      <a href="value.html">分红股估值看板 →</a>
+    </div>
+  </header>
+
+  <section class="cards" id="cards" aria-label="指数估值温度"></section>
+
+  <section class="panel">
+    <h2>温度是怎么算的</h2>
+    <div class="formula">温度 = 100 × [ PE 近5年分位 + (1 − 股息率近5年分位) ] ÷ 2</div>
+    <p>PE 越低、股息率越高，温度越低。分位表示近 5 年中低于或等于当前值的交易日比例；数据不足 5 年的指数用全部历史。每个指数只和<strong>自己的历史</strong>比，不是拿科技股和银行股的绝对 PE 直接比较。</p>
+    <div class="zones">
+      <span style="background:var(--cold2-bg);color:var(--cold2)">0–20 明显偏低</span>
+      <span style="background:var(--cold-bg);color:var(--cold)">20–40 偏低</span>
+      <span style="background:var(--flat-bg);color:var(--flat)">40–60 合理</span>
+      <span style="background:var(--hot-bg);color:var(--hot)">60–80 偏高</span>
+      <span style="background:var(--hot2-bg);color:var(--hot2)">80–100 明显偏高</span>
+    </div>
+    <p class="note">指数层面的 PB、ROE 历史数据在部分港股指数上缺席，所以这里统一用 PE + 股息率的双因子口径；和三线读盘的布林线/RSI/偏离度不是同一回事。2800 看的是恒生指数，3110 看的是恒生高股息率指数（月度数据，可能滞后）；科创50、恒生科技等成长指数的 PE 受盈利周期影响较大，要结合盈利趋势看。</p>
+  </section>
+
+  <footer class="foot">
+    <p><b>数据来源</b>　指数 PE 和股息率历史来自公开项目 zedmon3tr/index-valuation 的聚合数据（上游为韭圈儿/乐咕乐股）；恒生高股息率指数来自乐咕乐股月度 PE、股息率数据。本页每天由 GitHub Actions 刷新。</p>
+    <p><b>提示</b>　这是相对自身历史的估值温度，不是收益预测，也不构成投资建议。</p>
+  </footer>
+</div>
+<script>
+const DATA = __INDEX_VALUATION_DATA__;
+const $ = id => document.getElementById(id);
+const f = (x, n = 2) => x == null || !isFinite(x) ? '—' : x.toFixed(n);
+const pc = x => x == null ? '—' : Math.round(x * 100) + '%';
+const ZONES = [[20, '明显偏低', 'cold2'], [40, '偏低', 'cold'], [60, '合理', 'flat'], [80, '偏高', 'hot'], [101, '明显偏高', 'hot2']];
+const zone = t => { const z = ZONES.find(z => t < z[0]); return { label: z[1], tone: z[2] }; };
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+function spark(history) {
+  if (!history || history.length < 2) return null;
+  const W = 240, H = 48, vs = history.map(x => x[1]);
+  const lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+  const points = history.map((x, i) => `${(i / (history.length - 1) * W).toFixed(1)},${(H - 5 - (x[1] - lo) / span * (H - 10)).toFixed(1)}`).join(' ');
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('class', 'spark'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path'); p.setAttribute('d', 'M' + points.replace(/ /g, ' L')); svg.append(p);
+  return svg;
+}
+
+function card(x) {
+  const z = zone(x.temp), box = el('article', 'card');
+  const head = el('div', 'head'), name = el('span', 'name', x.name); name.append(el('span', 'code', x.label));
+  head.append(name);
+
+  const t = el('div', 'temp'), tv = el('span', 't', f(x.temp, 0)), chip = el('span', 'chip', z.label); chip.dataset.tone = z.tone;
+  t.append(tv, chip);
+
+  const meter = el('div', 'meter'); meter.setAttribute('aria-hidden', 'true');
+  const mark = el('i'); mark.style.left = x.temp + '%'; meter.append(mark);
+  const ml = el('div', 'meter-l'); ['偏低', '合理', '偏高'].forEach(s => ml.append(el('span', '', s)));
+
+  const kv = el('dl', 'kv');
+  [['PE（TTM）', f(x.pe, 2), `${pc(x.pe_pct)} 分位`], ['股息率', f(x.dy, 2) + '%', `${pc(x.dy_pct)} 分位`]]
+    .forEach(([k, v, p]) => kv.append(el('dt', '', k), el('dd', '', v), el('dd', 'p', p)));
+
+  const meta = el('div', 'meta');
+  meta.append(el('span', '', `${x.freq === '月' ? '月度' : '日线'} · ${x.samples} 个样本`), el('span', '', x.asof));
+  box.append(head);
+  if (x.underlying) box.append(el('div', 'underlying', `底层：${x.underlying}`));
+  box.append(t, meter, ml, kv);
+  const s = spark(x.history); if (s) box.append(s);
+  box.append(meta);
+  return box;
+}
+
+const indices = DATA.indices || [];
+$('cards').replaceChildren(...indices.map(card));
+$('asof').textContent = `更新于 ${DATA.saved} · 各市场最新日期见卡片`;
+</script>
+</body>
+</html>

@@ -180,6 +180,8 @@ if __name__ == '__main__':
     import value_data
     a_share_closed = lambda d: bool(closed_only({d: 0}, 'CN'))
     print('\n'.join(value_data.update_all(a_share_closed)))
+    import index_valuation_data
+    print('\n'.join(index_valuation_data.update()))
     import build
     build.main()
     if all('沿用原数据' in m or '跳过' in m for m in msgs):

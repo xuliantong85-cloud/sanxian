@@ -36,14 +36,16 @@ def main():
           .replace("'内置快照（腾讯行情）'", "'每日自动更新（腾讯行情）'")
           .replace("'内置快照（Yahoo Finance）'", "'每日自动更新（Yahoo Finance）'"))
     # 公开版导航入口
-    links = ('  <a href="value.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">分红股估值看板 →</a>\n'
+    links = ('  <a href="index_valuation.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">指数估值温度 →</a>\n'
+             '  <a href="value.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">分红股估值看板 →</a>\n'
              '  <a href="world-cities.html" style="align-self:flex-end;font-size:13px;margin-top:-12px">世界城市时差与距离 →</a>\n')
     p = p.replace('  </nav>\n', '  </nav>\n' + links, 1)
     (D / 'public').mkdir(exist_ok=True)
     (D / 'public' / 'index.html').write_text(p, encoding='utf8')
     shutil.copyfile(D / 'world-cities.html', D / 'public' / 'world-cities.html')
     build_value(today)
-    print('index.html、public/index.html、public/value.html 和 public/world-cities.html 已生成')
+    build_index_valuation()
+    print('index.html、public/index.html、public/value.html、public/index_valuation.html 和 public/world-cities.html 已生成')
 
 
 def build_value(today):
@@ -58,6 +60,16 @@ def build_value(today):
     v = v.replace('/*__VALUECORE__*/', (D / 'valuecore.js').read_text(encoding='utf8')).replace('__VALUE_DATA__', script_safe(data))
     assert '__VALUE_DATA__' not in v and '/*__VALUECORE__*/' not in v
     (D / 'public' / 'value.html').write_text(v, encoding='utf8')
+
+
+def build_index_valuation():
+    """指数估值温度：index_valuation_page.html + snap_index_valuation.txt。"""
+    import json
+    data = json.loads((D / 'snap_index_valuation.txt').read_text(encoding='utf8'))
+    page = (D / 'index_valuation_page.html').read_text(encoding='utf8')
+    page = page.replace('__INDEX_VALUATION_DATA__', script_safe(json.dumps(data, ensure_ascii=False)))
+    assert '__INDEX_VALUATION_DATA__' not in page
+    (D / 'public' / 'index_valuation.html').write_text(page, encoding='utf8')
 
 
 def script_safe(s):
