@@ -180,11 +180,33 @@ def hk_prices(symbol):
         return _yahoo_chart(symbol.lstrip('0') + '.HK')[0]
 
 
+def hk_result_dates(symbol):
+    """港股业绩公告日（用于判断某一期财报何时可以进入历史序列）。"""
+    dates = set()
+    bad = ('日期', '會議', '会议', '预告', '預告', '盈喜', '警告', '澄清', '快报', '快報', '发布会', '發布會')
+    for page in range(1, 30):
+        params = {'sr': -1, 'page_size': 100, 'page_index': page, 'ann_type': 'H',
+                  'client_source': 'web', 'stock_list': symbol, 'f_node': 0}
+        url = 'https://np-anotice-stock.eastmoney.com/api/security/ann?' + urllib.parse.urlencode(params)
+        rows = ((get_json(url).get('data') or {}).get('list') or [])
+        if not rows:
+            break
+        for x in rows:
+            title = x.get('title') or ''
+            if ('业绩' in title or '業績' in title) and not any(w in title for w in bad):
+                d = ymd(x.get('notice_date') or '')
+                if d:
+                    dates.add(d)
+        if (rows[-1].get('notice_date') or '')[:10] < '2017-01-01':
+            break
+    return sorted(dates)
+
+
 def hk_valuation_series(symbol):
     """用已披露财报的 EPS_TTM / BPS 构造 [(公告日, EPS_TTM, BPS)]。
 
-    东方财富没有港股历史 PE/PB 日线；用分红公告日推断中报/年报的披露日，
-    从披露日起才换成新一期的财报口径。
+    东方财富没有港股历史 PE/PB 日线；使用 F10 财报指标，并按实际
+    业绩公告日期切换季度、中报和年报口径。
     """
     params = {
         'reportName': 'RPT_HKF10_FN_MAININDICATOR',
@@ -195,27 +217,26 @@ def hk_valuation_series(symbol):
         'source': 'F10', 'client': 'PC',
     }
     reports = (get_json(HK_API + '?' + urllib.parse.urlencode(params)).get('result') or {}).get('data') or []
-    notice = {}
-    for x in hk_dividend_data(symbol):
-        d = ymd(x.get('NOTICE_DATE') or '')
-        kind = x.get('REPORT_TYPE')
-        if d and kind in ('年度分配', '中期分配'):
-            notice[(str(x.get('YEAR') or ''), kind)] = d
+    # 指标接口没有可靠的公告日；从港股公告中取“业绩公告”的实际发布日期。
+    try:
+        result_dates = hk_result_dates(symbol)
+    except Exception:
+        result_dates = []
     out = []
-    for x in reports:
+    for x in sorted(reports, key=lambda r: r.get('REPORT_DATE') or ''):
         d = ymd(x.get('REPORT_DATE') or '')
-        month = d[5:7]
-        kind = '年度分配' if month == '12' else '中期分配' if month == '06' else None
         eps, bps = x.get('EPS_TTM'), x.get('BPS')
-        if not kind or eps is None or bps is None or eps == 0 or bps == 0:
+        if eps is None or bps is None or eps == 0 or bps == 0:
             continue
         if x.get('CURRENCY') not in (None, 'HKD'):
             continue
-        avail = notice.get((d[:4], kind))
+        end = (date.fromisoformat(d) + timedelta(days=180)).isoformat()
+        avail = next((x for x in result_dates if d < x <= end), None)
         if not avail:
-            avail = (date.fromisoformat(d) + timedelta(days=120 if kind == '年度分配' else 90)).isoformat()
-        out.append((avail, float(eps), float(bps)))
-    return sorted(out)
+            avail = (date.fromisoformat(d) + timedelta(days=120)).isoformat()
+        out.append((avail, d, float(eps), float(bps)))
+    out.sort()
+    return [(avail, eps, bps) for avail, _, eps, bps in out]
 
 
 def update_valuation_hk(code, name, keep):
@@ -249,14 +270,20 @@ def update_dividends_hk(code, name):
     for x in hk_dividend_data(symbol):
         ex = (x.get('EX_DIVIDEND_DATE') or '').replace('/', '-')
         kind = x.get('REPORT_TYPE')
-        final = '1' if kind == '年度分配' else '0' if kind == '中期分配' else None
+        final = '1' if kind == '年度分配' else '0' if kind in ('中期分配', '特别分配') else None
         amount = hk_amount_hkd(x.get('PLAN_EXPLAIN'))
         if ex >= '2016-01-01' and final is not None and amount is not None:
-            rows[ex] = [num(amount), final]
+            # 特别股息可能与年度末期息同一天除息：按除息日合并求和，不能覆盖。
+            if ex in rows:
+                rows[ex][0] += amount
+                if final == '1':
+                    rows[ex][1] = '1'
+            else:
+                rows[ex] = [amount, final]
     if not rows:
         return f'{name}分红：没有读到数据，沿用原数据'
     old = load(f'div_{code}.txt')
-    save(f'div_{code}.txt', rows)
+    save(f'div_{code}.txt', {d: [num(v[0]), v[1]] for d, v in rows.items()})
     added = sorted(set(rows) - set(old))
     return f'{name}分红：{len(rows)} 次' + (f'，新增除息日 {", ".join(added)}' if added and old else '')
 

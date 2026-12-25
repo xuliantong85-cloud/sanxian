@@ -52,11 +52,16 @@ def build_value(today):
               for s in json.loads((D / 'stocks.json').read_text(encoding='utf8'))]
     stocks = [s for s in stocks if s['val']]
     events = json.loads((D / 'buyback_events.json').read_text(encoding='utf8')).get('events', [])
+    # 事件有时只写六位代码（600096），股票表里写 600096.SH；统一按去掉交易所后缀匹配。
+    def code_key(c):
+        return c.split('.')[0].upper()
     by_code = {}
     for e in events:
-        by_code.setdefault(e['code'], []).append({'d': e['date'], 'amount': e['amount']})
+        by_code.setdefault(code_key(e['code']), []).append({'d': e['date'], 'amount': e['amount']})
+    unknown = sorted(set(by_code) - {code_key(s['code']) for s in stocks})
+    assert not unknown, f'buyback_events 中有找不到对应股票的代码: {unknown}'
     for s in stocks:
-        s['buybacks'] = by_code.get(s['code'], [])
+        s['buybacks'] = by_code.get(code_key(s['code']), [])
     data = json.dumps({'saved': today, 'bond': rd('bond10y.txt'), 'stocks': stocks}, ensure_ascii=False)
     v = (D / 'value_page.html').read_text(encoding='utf8')
     v = v.replace('/*__VALUECORE__*/', (D / 'valuecore.js').read_text(encoding='utf8')).replace('__VALUE_DATA__', script_safe(data))

@@ -201,7 +201,7 @@ td:first-child{font-family:var(--body)}
 
   <footer class="foot">
     <p><b>数据</b>　A 股每日估值（收盘价、市盈率 TTM、市净率 MRQ）、分红记录和中国 10 年期国债收益率来自东方财富数据中心，每个交易日自动更新。港股申洲国际的估值用已披露财报的 EPS_TTM / BPS 与当日收盘价换算，分红按港币方案。ROE 用同一时点的 PB ÷ PE × 100% 推算。回购注销金额来自公司「回购股份注销完成」公告，只计入已注销的股份。</p>
-    <p><b>方法</b>　综合等价股息率 = 现金股息率 + 过去 12 个月已完成注销的回购金额 ÷ 总市值；现金股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。回购注销金额按注销完成日入账，窗口是过去 365 天；部分注销的按该方案实际回购金额 × 注销股数 ÷ 累计回购股数分摊。港股和美股暂未接入回购注销数据，回购注销贡献显示 —，综合等价股息率暂等于现金股息率。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 综合等价股息率分位，1 − ROE 分位）× 100。卡片上的 3 年均值是近 3 年日度 ROE、综合等价股息率的简单平均。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
+    <p><b>方法</b>　综合等价股息率 = 现金股息率 + 过去 12 个月已完成注销的回购金额 ÷ 总市值；现金股息率 = 每股年度分红 ÷ 收盘价；每股年度分红 = 最近一次年度末期分红 + 最近一次中期分红（各自 15 个月内派发的才算，税前）。不用"过去 365 天"滚动求和，因为除息日每年会前后挪动，会让股息率忽高忽低。回购注销金额按注销完成日入账，窗口是过去 365 天；部分注销的按该方案实际回购金额 × 注销股数 ÷ 累计回购股数分摊。港股和美股暂未接入回购注销数据，回购注销贡献显示「未接入」，综合等价股息率暂等于现金股息率。分位以每只股票自己近 5 年的交易日为基准（数据从 2018 年起保存，可以改基准期）。估值温度 = 平均（市盈率分位，市净率分位，1 − 综合等价股息率分位，1 − ROE 分位）× 100。卡片上的 3 年均值是近 3 年日度 ROE、综合等价股息率的简单平均。港股估值按披露日切换财报口径，息差仍对比中国 10 年期国债，跨币种仅供参考。</p>
   </footer>
 </div>
 
@@ -242,7 +242,7 @@ function renderCards() {
     const kv = el('dl', 'kv');
     [['综合等价股息率', f(c.dy) + '%', `${pc(a.pct.dy)} 分位`],
      ['现金股息率', f(c.cashDy, 2) + '%', ''],
-     ['回购注销贡献', c.buybackYield == null ? '—' : f(c.buybackYield, 2) + '%', ''],
+     ['回购注销贡献', c.buybackYield == null ? '未接入' : f(c.buybackYield, 2) + '%', ''],
      ['对国债息差', c.spread == null ? '—' : (c.spread >= 0 ? '+' : '') + f(c.spread), `${pc(a.pct.spread)} 分位`],
      ['市盈率 TTM', f(c.pe, 1), `${pc(a.pct.pe)} 分位`], ['市净率', f(c.pb), `${pc(a.pct.pb)} 分位`],
      ['ROE（TTM）', f(c.roe, 1) + '%', `${pc(a.pct.roe)} 分位`]]
@@ -264,7 +264,7 @@ function renderCards() {
 function summaryText(s) {
   const a = s.a, c = a.cur, out = [];
   const dyVsMid = c.dy >= a.qs.dy.q50 ? '高于' : '低于';
-  const yieldClause = c.dps > 0 ? `综合等价股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；其中现金股息率 ${f(c.cashDy)}%、回购注销贡献 ${c.buybackYield == null ? '暂无数据' : f(c.buybackYield) + '%'}。` : '当前没有现金分红，股息率因子不参与估值温度（股息率显示为 0%）；';
+  const yieldClause = c.dps > 0 ? `综合等价股息率 ${f(c.dy)}%，${dyVsMid}历史中位的 ${f(a.qs.dy.q50)}%；其中现金股息率 ${f(c.cashDy)}%、回购注销贡献 ${c.buybackYield == null ? '未接入' : f(c.buybackYield) + '%'}。` : '当前没有现金分红，股息率因子不参与估值温度（股息率显示为 0%）；';
   out.push(`估值温度 ${f(a.temp, 0)}（${a.zone.label}，已纳入 ROE）。市盈率 ${f(c.pe, 1)}、市净率 ${f(c.pb)}，分别处在近 ${BASE_YEARS} 年 ${pc(a.pct.pe)}、${pc(a.pct.pb)} 的位置；${yieldClause}ROE（TTM 近似）${f(c.roe, 1)}%，处在近 ${BASE_YEARS} 年 ${pc(a.pct.roe)} 分位。近 3 年平均 ROE ${f(a.avg3.roe, 1)}%、平均综合等价股息率 ${f(a.avg3.dy, 2)}%。`);
   if (a.pct.spread != null) {
     const sp = a.pct.spread;
@@ -340,7 +340,7 @@ function renderDetail() {
   chart({ box: $('c-temp'), ro: $('ro-temp'), rows, label: '估值温度', h: 170, lo: 0, hi: 100, zones: true, lines: [{ key: 'temp', color: 'var(--ink)', width: 1.5 }],
     fmt: t => String(t), readout: r => [['日期', r.d], ['温度', f(r.temp, 0)], ['区间', r.temp == null ? '—' : Value.zone(r.temp).label]] });
   chart({ box: $('c-dy'), ro: $('ro-dy'), rows, label: '综合等价股息率与 10 年期国债收益率', h: 190, lines: [{ key: 'bond', color: 'var(--line2)', width: 1.5 }, { key: 'dy', color: 'var(--accent)', width: 1.8 }],
-    fmt: t => t.toFixed(1) + '%', readout: r => [['日期', r.d], ['综合等价股息率', f(r.dy) + '%'], ['现金股息率', f(r.cashDy) + '%'], ['回购注销贡献', r.buybackYield == null ? '—' : f(r.buybackYield) + '%'], ['国债', f(r.bond) + '%'], ['息差', r.bond == null ? '—' : f(r.dy - r.bond)]] });
+    fmt: t => t.toFixed(1) + '%', readout: r => [['日期', r.d], ['综合等价股息率', f(r.dy) + '%'], ['现金股息率', f(r.cashDy) + '%'], ['回购注销贡献', r.buybackYield == null ? '未接入' : f(r.buybackYield) + '%'], ['国债', f(r.bond) + '%'], ['息差', r.bond == null ? '—' : f(r.dy - r.bond)]] });
   chart({ box: $('c-roe'), ro: $('ro-roe'), rows, label: 'ROE（TTM 近似）', h: 180, lines: [{ key: 'roe', color: 'var(--accent)', width: 1.8 }],
     fmt: t => t.toFixed(1) + '%', readout: r => [['日期', r.d], ['ROE', f(r.roe, 1) + '%']] });
 
