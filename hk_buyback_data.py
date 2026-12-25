@@ -18,6 +18,8 @@ import xlrd  # noqa: E402
 
 SNAP = 'val_hk_buyback.txt'
 URL = 'https://www3.hkexnews.hk/reports/sharerepur/documents/SRRPT{}.xls'
+# 025?? 是双重上市：02423 是贝壳的港股代码，但看板用美股 BEKE.US。
+HK_ALIAS = {'02423': 'BEKE.US'}
 
 
 def _num(v):
@@ -76,8 +78,11 @@ def parse_report(blob, wanted):
 
 
 def hk_codes():
-    return {s['code'].split('.')[0].zfill(5) for s in json.loads((D / 'stocks.json').read_text(encoding='utf8'))
-            if s['code'].endswith('.HK')}
+    stocks = json.loads((D / 'stocks.json').read_text(encoding='utf8'))
+    codes = {s['code'].split('.')[0].zfill(5) for s in stocks if s['code'].endswith('.HK')}
+    if any(s['code'] == 'BEKE.US' for s in stocks):
+        codes.update(HK_ALIAS)
+    return codes
 
 
 def _fetch(dstr):
@@ -118,9 +123,12 @@ def update():
             if len(blob) > 1000:
                 try:
                     for code, dd, amt, sh, tr in parse_report(blob, wanted):
-                        key = (code + '.HK', dd)
+                        out_code = HK_ALIAS.get(code, code + '.HK')
+                        if out_code.endswith('.US'):
+                            amt = amt / 7.8     # parse_report 已把美元折成港元，美股口径换回美元
+                        key = (out_code, dd)
                         old = known.get(key)
-                        known[key] = {'code': code + '.HK', 'date': dd, 'amount': amt,
+                        known[key] = {'code': out_code, 'date': dd, 'amount': round(amt, 2),
                                       'shares': int(sh), 'treasury_shares': int(tr)}
                         if old is None:
                             checked += 1

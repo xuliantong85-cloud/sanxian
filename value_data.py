@@ -355,6 +355,20 @@ def _usd_hkd():
     return _USD_HKD
 
 
+def us_total_shares(ticker):
+    """腾讯美股行情第 62 个字段是总股本（ADS/普通股，按该股行情口径）。"""
+    req = urllib.request.Request('https://qt.gtimg.cn/q=us' + ticker,
+                                 headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        parts = r.read().decode('gbk', 'ignore').split('~')
+    if len(parts) <= 62:
+        raise RuntimeError('腾讯美股行情没有总股本字段')
+    n = float(parts[62])
+    if n <= 0:
+        raise RuntimeError('腾讯美股行情总股本为空')
+    return n
+
+
 def us_valuation_series(ticker):
     """美股季度指标 → [(可用日期, 每ADS的TTM EPS, TTM ROE)]。
 
@@ -398,6 +412,7 @@ def update_valuation_us(code, name, keep):
     prices, _ = _yahoo_chart(ticker)
     fx = _usd_cny()
     series = us_valuation_series(ticker)
+    shares = us_total_shares(ticker)
     fxd = sorted(fx)
     fi, fv = -1, None
     new, i = {}, -1
@@ -416,7 +431,7 @@ def update_valuation_us(code, name, keep):
             continue
         pe = close * fv / eps_ads
         pb = pe * roe / 100
-        new[d] = [num(close, 3), num(pe), num(pb)]
+        new[d] = [num(close, 3), num(pe), num(pb), num(close * shares)]
     if not new:
         return f'{name}估值：没有读到数据，沿用原数据'
     old = load(f'val_{code}.txt')
