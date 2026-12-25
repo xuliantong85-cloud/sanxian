@@ -52,6 +52,8 @@ def build_value(today):
               for s in json.loads((D / 'stocks.json').read_text(encoding='utf8'))]
     stocks = [s for s in stocks if s['val']]
     events = json.loads((D / 'buyback_events.json').read_text(encoding='utf8')).get('events', [])
+    if (D / 'val_hk_buyback.txt').exists():
+        events += json.loads((D / 'val_hk_buyback.txt').read_text(encoding='utf8')).get('events', [])
     # 事件有时只写六位代码（600096），股票表里写 600096.SH；统一按去掉交易所后缀匹配。
     def code_key(c):
         return c.split('.')[0].upper()

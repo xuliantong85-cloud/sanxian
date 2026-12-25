@@ -239,12 +239,27 @@ def hk_valuation_series(symbol):
     return [(avail, eps, bps) for avail, _, eps, bps in out]
 
 
+def hk_total_shares(symbol):
+    """腾讯行情 HK quote 第 69 个字段为总股本（用于估算回购注销收益率的分母）。"""
+    req = urllib.request.Request('https://qt.gtimg.cn/q=hk' + symbol,
+                                 headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        parts = r.read().decode('gbk', 'ignore').split('~')
+    if len(parts) <= 69:
+        raise RuntimeError('腾讯行情没有总股本字段')
+    shares = float(parts[69])
+    if shares <= 0:
+        raise RuntimeError('腾讯行情总股本为空')
+    return shares
+
+
 def update_valuation_hk(code, name, keep):
     symbol = code.split('.')[0].zfill(5)
     fname = f'val_{code}.txt'
     old = load(fname)
     series = hk_valuation_series(symbol)
     prices = hk_prices(symbol)
+    shares = hk_total_shares(symbol)
     new = {}
     i = -1
     for d, close in sorted(prices.items()):
@@ -255,7 +270,9 @@ def update_valuation_hk(code, name, keep):
         if i < 0:
             continue
         _, eps, bps = series[i]
-        new[d] = [num(close, 3), num(close / eps), num(close / bps)]
+        # 第 4 列交总市值。股本用最新总股本近似，便于用同一个公式算港股的
+        # 「过去 12 个月回购注销金额 ÷ 总市值」；与 A 股的逐日市值列兼容。
+        new[d] = [num(close, 3), num(close / eps), num(close / bps), num(close * shares)]
     if not new:
         return f'{name}估值：没有读到数据，沿用原数据'
     last = max(old) if old else '—'
