@@ -177,7 +177,8 @@ def hk_prices(symbol):
         return out
     except Exception:
         # 腾讯行情偶发 501/限流时，用 Yahoo 的港股日线兜底。
-        return _yahoo_chart(symbol.lstrip('0') + '.HK')[0]
+        # Yahoo 港股代码是 4 位（00700 -> 0700.HK，09988 -> 9988.HK）。
+        return _yahoo_chart(symbol.lstrip('0').zfill(4) + '.HK')[0]
 
 
 def hk_result_dates(symbol):
@@ -228,8 +229,6 @@ def hk_valuation_series(symbol):
         eps, bps = x.get('EPS_TTM'), x.get('BPS')
         if eps is None or bps is None or eps == 0 or bps == 0:
             continue
-        if x.get('CURRENCY') not in (None, 'HKD'):
-            continue
         end = (date.fromisoformat(d) + timedelta(days=180)).isoformat()
         avail = next((x for x in result_dates if d < x <= end), None)
         if not avail:
@@ -262,6 +261,9 @@ def update_valuation_hk(code, name, keep):
     shares = hk_total_shares(symbol)
     new = {}
     i = -1
+    cny, hkd = sorted(_usd_cny().items()), sorted(_usd_hkd().items())
+    ci = hi = -1
+    cv = hv = None
     for d, close in sorted(prices.items()):
         if d < START or not keep(d):
             continue
@@ -269,7 +271,17 @@ def update_valuation_hk(code, name, keep):
             i += 1
         if i < 0:
             continue
+        while ci + 1 < len(cny) and cny[ci + 1][0] <= d:
+            ci += 1; cv = cny[ci][1]
+        while hi + 1 < len(hkd) and hkd[hi + 1][0] <= d:
+            hi += 1; hv = hkd[hi][1]
         _, eps, bps = series[i]
+        # 东财港股 F10 的 EPS_TTM / BPS 统一按人民币列示；行情价格是港元。
+        # 用当日 USDCNY 与 USDHKD 把人民币折成港元（CURRENCY 字段写的是行情币种）。
+        if not (cv and hv):
+            continue
+        eps *= hv / cv
+        bps *= hv / cv
         # 第 4 列交总市值。股本用最新总股本近似，便于用同一个公式算港股的
         # 「过去 12 个月回购注销金额 ÷ 总市值」；与 A 股的逐日市值列兼容。
         new[d] = [num(close, 3), num(close / eps), num(close / bps), num(close * shares)]
@@ -331,6 +343,16 @@ def _usd_cny():
     if _USD_CNY is None:
         _USD_CNY = _yahoo_chart('CNY=X')[0]
     return _USD_CNY
+
+
+_USD_HKD = None
+
+
+def _usd_hkd():
+    global _USD_HKD
+    if _USD_HKD is None:
+        _USD_HKD = _yahoo_chart('HKD=X')[0]
+    return _USD_HKD
 
 
 def us_valuation_series(ticker):
@@ -418,13 +440,13 @@ def update_dividends_us(code, name):
 
 def update_bond(keep):
     old = load('bond10y.txt')
-    cols = 'SOLAR_DATE,EMM00166469'
+    cols = 'SOLAR_DATE,EMM00166466'
     if old:
         data = query('RPTA_WEB_TREASURYYIELD', cols, '', 'SOLAR_DATE', size=30)['data']
     else:
         data = query_all('RPTA_WEB_TREASURYYIELD', cols, f"(SOLAR_DATE>='{START}')", 'SOLAR_DATE')
-    new = {ymd(x['SOLAR_DATE']): [num(x['EMM00166469'])] for x in data
-           if x.get('EMM00166469') and ymd(x['SOLAR_DATE']) >= START and keep(ymd(x['SOLAR_DATE']))}
+    new = {ymd(x['SOLAR_DATE']): [num(x['EMM00166466'])] for x in data
+           if x.get('EMM00166466') and ymd(x['SOLAR_DATE']) >= START and keep(ymd(x['SOLAR_DATE']))}
     if not new:
         return '10 年期国债：没有读到数据，沿用原数据'
     last = max(old) if old else '—'
