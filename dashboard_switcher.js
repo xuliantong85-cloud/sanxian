@@ -7,6 +7,7 @@
     { href: 'index.html', label: '标普500 三线读盘' },
     { href: 'index_valuation.html', label: '指数估值温度' },
     { href: 'value.html', label: '31股大名单估值看板' },
+    { href: 'dividend.html', label: '红利股估值看板' },
     { href: 'world-cities.html', label: '世界城市时差与距离' },
   ];
   const currentPath = (location.pathname.split('/').pop() || 'index.html').toLowerCase();

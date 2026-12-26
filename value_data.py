@@ -475,12 +475,20 @@ def update_all(keep):
         msgs = [update_bond(keep)]
     except Exception as e:
         msgs = [f'10 年期国债：读取失败（{type(e).__name__}），沿用原数据']
-    for s in json.loads((D / 'stocks.json').read_text(encoding='utf8')):
-        for fn in (lambda: update_valuation(s['code'], s['name'], keep), lambda: update_dividends(s['code'], s['name'])):
-            try:
-                msgs.append(fn())
-            except Exception as e:
-                msgs.append(f'{s["name"]}：读取失败（{type(e).__name__}），沿用原数据')
+    seen = set()
+    for fname in ('stocks.json', 'dividend_stocks.json'):
+        p = D / fname
+        if not p.exists():
+            continue
+        for s in json.loads(p.read_text(encoding='utf8')):
+            if s['code'] in seen:
+                continue
+            seen.add(s['code'])
+            for fn in (lambda: update_valuation(s['code'], s['name'], keep), lambda: update_dividends(s['code'], s['name'])):
+                try:
+                    msgs.append(fn())
+                except Exception as e:
+                    msgs.append(f'{s["name"]}：读取失败（{type(e).__name__}），沿用原数据')
     return msgs
 
 

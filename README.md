@@ -8,6 +8,8 @@
 | --- | --- |
 | `index.html` | claude.ai 版网页（可刷新数据、保存 EODHD 密钥、Claude 解读） |
 | `public/index.html` | 公开版网页，发布在 GitHub Pages，只显示每天自动更新的数据 |
+| `public/dividend.html` | 红利股估值看板（中国移动、招商银行、长江电力、华润燃气） |
+| `dividend_stocks.json` | 红利股看板的股票池，每日更新会与 `stocks.json` 一起更新 |
 | `index_valuation_page.html` | 指数估值温度页模板（PE + 股息率的近 5 年分位） |
 | `index_valuation_data.py` | 指数估值数据取数与近 5 年分位计算 |
 | `public/index_valuation.html` | 生成的指数估值温度页 |
@@ -72,6 +74,10 @@ PE 越低、股息率越高，温度越低：0–20 明显偏低，20–40 偏�
 - **参考价**：把三项估值放回历史 20% / 50% / 80% 分位换算成股价后取平均。
 
 港股没有现成的历史 PE / PB 日线接口：看板用已披露财报的 `EPS_TTM`、`BPS`（东财 F10 以人民币列示，按当日 USDCNY/USDHKD 折成港元）和腾讯行情的当日不复权收盘价换算；季报、中报、年报都纳入，并按实际业绩公告日切换口径，不再用分红公告日推断。若同一天有年度息和特别股息，按除息日合并求和（阿里已计入）。美股用东方财富季度财报的四个单季基本 EPS / ROE 累加出 TTM，按 ADS 比例和美元兑人民币汇率换算 PE/PB，价格与股息来自 Yahoo Finance；ROE 是四个单季 ROE 之和的近似值。港股、美股息差仍对比中国 10 年期国债收益率，跨币种仅供参考。
+
+## 红利股估值看板（public/dividend.html）
+
+独立一页，包含中国移动、招商银行、长江电力、华润燃气四只。复用 31 股大名单的同一套计算逻辑：估值温度、综合等价股息率、ROE、近 3 年均值、历史分位、参考价和图表；股票池另存为 `dividend_stocks.json`，`update.py` 会与 `stocks.json` 合并更新。
 
 ## 每日自动更新
 

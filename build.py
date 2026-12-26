@@ -40,16 +40,19 @@ def main():
     shutil.copyfile(D / 'world-cities.html', D / 'public' / 'world-cities.html')
     shutil.copyfile(D / 'dashboard_switcher.js', D / 'public' / 'dashboard_switcher.js')
     build_value(today)
+    build_value(today, stock_file='dividend_stocks.json', out='dividend.html',
+                title='红利股估值看板', eyebrow='红利股 · 估值看板')
     build_index_valuation()
-    print('index.html、public/index.html、public/value.html、public/index_valuation.html 和 public/world-cities.html 已生成')
+    print('index.html、public/index.html、public/value.html、public/dividend.html、public/index_valuation.html 和 public/world-cities.html 已生成')
 
 
-def build_value(today):
+def build_value(today, stock_file='stocks.json', out='value.html',
+                title='31股大名单估值看板', eyebrow='31 股大名单 · 估值看板'):
     """估值看板：value_page.html + valuecore.js + stocks.json 里每只股票的估值/分红 + 国债收益率"""
     import json
     rd = lambda n: (D / n).read_text().strip() if (D / n).exists() else ''
     stocks = [{**s, 'val': rd(f'val_{s["code"]}.txt'), 'div': rd(f'div_{s["code"]}.txt')}
-              for s in json.loads((D / 'stocks.json').read_text(encoding='utf8'))]
+              for s in json.loads((D / stock_file).read_text(encoding='utf8'))]
     stocks = [s for s in stocks if s['val']]
     events = json.loads((D / 'buyback_events.json').read_text(encoding='utf8')).get('events', [])
     if (D / 'val_hk_buyback.txt').exists():
@@ -60,15 +63,20 @@ def build_value(today):
     by_code = {}
     for e in events:
         by_code.setdefault(code_key(e['code']), []).append({'d': e['date'], 'amount': e['amount']})
-    unknown = sorted(set(by_code) - {code_key(s['code']) for s in stocks})
+    known = set()
+    for f in ('stocks.json', 'dividend_stocks.json'):
+        if (D / f).exists():
+            known |= {code_key(s['code']) for s in json.loads((D / f).read_text(encoding='utf8'))}
+    unknown = sorted(set(by_code) - known)
     assert not unknown, f'buyback_events 中有找不到对应股票的代码: {unknown}'
     for s in stocks:
         s['buybacks'] = by_code.get(code_key(s['code']), [])
     data = json.dumps({'saved': today, 'bond': rd('bond10y.txt'), 'stocks': stocks}, ensure_ascii=False)
     v = (D / 'value_page.html').read_text(encoding='utf8')
     v = v.replace('/*__VALUECORE__*/', (D / 'valuecore.js').read_text(encoding='utf8')).replace('__VALUE_DATA__', script_safe(data))
+    v = v.replace('31股大名单估值看板', title).replace('31 股大名单 · 估值看板', eyebrow)
     assert '__VALUE_DATA__' not in v and '/*__VALUECORE__*/' not in v
-    (D / 'public' / 'value.html').write_text(v, encoding='utf8')
+    (D / 'public' / out).write_text(v, encoding='utf8')
 
 
 def build_index_valuation():
